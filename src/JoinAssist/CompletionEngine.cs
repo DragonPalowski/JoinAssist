@@ -11,7 +11,13 @@ namespace JoinAssist
     {
         internal static bool LocalNameRequest(AutomaticTrigger trigger)
         {return (trigger.Mode==CompletionMode.Table || trigger.Mode==CompletionMode.Join || trigger.Mode==CompletionMode.TableSelect) && trigger.Prefix.Length==1 && LocalTables.IsLocal(trigger.Prefix[0]) && !TemporaryJoins.NeedsMetadata(trigger);}
+        // Proposals are built in the query's own format (see QueryStyle); the trigger's
+        // Preview/Insertion apply the same scope, so built and inserted text agree.
         internal static async Task<List<JoinProposal>> ScriptItemsAsync(AutomaticTrigger trigger,CancellationToken cancel)
+        {
+            using(PreferenceStore.Use(trigger.Context?.Style))return await ScriptItemsCoreAsync(trigger,cancel).ConfigureAwait(false);
+        }
+        static async Task<List<JoinProposal>> ScriptItemsCoreAsync(AutomaticTrigger trigger,CancellationToken cancel)
         {
             cancel.ThrowIfCancellationRequested();
             if(trigger.Mode==CompletionMode.TableSelect)return TableSelect.Items(trigger,new CatalogSnapshot());
@@ -42,6 +48,10 @@ namespace JoinAssist
             result.AddRange(inferred);return result;
         }
         public static async Task<List<JoinProposal>> LoadAsync(DbConnection connection, AutomaticTrigger trigger, CancellationToken cancel, MetadataScope scope=null)
+        {
+            using(PreferenceStore.Use(trigger.Context?.Style))return await LoadCoreAsync(connection,trigger,cancel,scope).ConfigureAwait(false);
+        }
+        static async Task<List<JoinProposal>> LoadCoreAsync(DbConnection connection, AutomaticTrigger trigger, CancellationToken cancel, MetadataScope scope)
         {
             if(trigger.Mode==CompletionMode.Execution || trigger.Mode==CompletionMode.ExecutionParameter)
                 return ExecutionCompletion.Items(trigger,await ExecutionCompletion.ReadAsync(connection,cancel,scope).ConfigureAwait(false));

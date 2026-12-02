@@ -66,7 +66,7 @@ namespace JoinAssist
                     var catalog=await CatalogReader.ReadAsync(connection.Connection,cancel.Token,connection.CacheScope).ConfigureAwait(false);
                     await new ShapeResolver(catalog,cancel.Token).ResolveAsync(context,true).ConfigureAwait(false);
                     var keys=await MetadataReader.ReadForPathsAsync(connection.Connection,context,catalog,cancel.Token,connection.CacheScope).ConfigureAwait(false);
-                    return CompletionEngine.JoinItems(context,keys,catalog);
+                    using(PreferenceStore.Use(context.Style))return CompletionEngine.JoinItems(context,keys,catalog);
                 });
                 if (closed) return;
                 if (!string.Equals(connection.Connection.Database, connection.Database, StringComparison.OrdinalIgnoreCase))
@@ -86,9 +86,9 @@ namespace JoinAssist
             var filtered = proposals.Where(p => (p.Caption + " " + p.Predicate).IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             list.ItemsSource = filtered; if (filtered.Count > 0) list.SelectedIndex = 0;
             status.Text = proposals.Count == 0 ? "Nessuna foreign key visibile per queste tabelle. Sono usati solo vincoli dichiarati nel database; verifica anche i permessi sui metadati." :
-                filtered.Count + " collegamenti. Schema, parentesi e alias vengono aggiunti solo quando servono. Verifica la relazione nell'anteprima.";
+                filtered.Count + " collegamenti. " + (context.Style != null ? "Maiuscole, parentesi e schema seguono la query; alias aggiunti solo quando servono." : "Schema, parentesi e alias vengono aggiunti solo quando servono.") + " Verifica la relazione nell'anteprima.";
             UpdatePreview();
         }
-        void UpdatePreview() { if (preview == null || list == null) return; insert.IsEnabled = Selected != null; preview.Text = Selected == null ? "" : Selected.Sql(JoinKind); }
+        void UpdatePreview() { if (preview == null || list == null) return; insert.IsEnabled = Selected != null; if (Selected == null) { preview.Text = ""; return; } using (PreferenceStore.Use(context.Style)) preview.Text = Selected.Sql(JoinKind); }
     }
 }

@@ -3,6 +3,7 @@ using System.IO;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace JoinAssist
 {
@@ -17,6 +18,9 @@ namespace JoinAssist
         public bool QuoteNames { get; set; }
         public bool AutomaticAliases { get; set; }
         public bool UppercaseKeywords { get; set; } = true;
+        // JOIN insertions follow case, brackets and schema already written in the query;
+        // the four format options above remain the fallback when the query gives no signal.
+        public bool FollowQueryStyle { get; set; } = true;
         public bool JoinPaths { get; set; } = true;
         public bool TemporaryJoins {get;set;} = true;
         public bool InsertIncludeDefaults { get; set; } = true;
@@ -53,7 +57,21 @@ namespace JoinAssist
         public static Preferences Current { get { return current.Copy(); } }
         // Internal readers never mutate this snapshot. Apply replaces it atomically;
         // public callers and settings drafts still receive independent deep copies.
-        internal static Preferences Read { get { return current; } }
+        // A query-style scope (see QueryStyle) overrides only format options for the
+        // current logical call, including awaited and Task.Run continuations started in it.
+        internal static Preferences Read { get { return scoped.Value ?? current; } }
+        static readonly AsyncLocal<Preferences> scoped = new AsyncLocal<Preferences>();
+        internal static IDisposable Use(Preferences style)
+        {
+            if (style == null) return new Scope(null,false);
+            var previous = scoped.Value; scoped.Value = style; return new Scope(previous,true);
+        }
+        sealed class Scope : IDisposable
+        {
+            readonly Preferences previous; bool active;
+            public Scope(Preferences previous,bool active){this.previous=previous;this.active=active;}
+            public void Dispose(){if(active){active=false;scoped.Value=previous;}}
+        }
         public static event EventHandler Changed;
         static string UserPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JoinAssist", "preferences.json"); } }
         public static string Initialize()
@@ -86,6 +104,6 @@ namespace JoinAssist
         public static void Save(Preferences value) { Write(UserPath,value); Apply(value); }
         internal static void Apply(Preferences value)
         { value.Validate(); current = value.Copy(); var changed = Changed; if (changed != null) changed(null,EventArgs.Empty); }
-        internal static string Keyword(string word) { return current.UppercaseKeywords ? word.ToUpperInvariant() : word.ToLowerInvariant(); }
+        internal static string Keyword(string word) { return Read.UppercaseKeywords ? word.ToUpperInvariant() : word.ToLowerInvariant(); }
     }
 }

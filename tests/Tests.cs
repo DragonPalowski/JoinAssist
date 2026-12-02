@@ -70,10 +70,10 @@ class Tests
         Check(JoinBuilder.Build(ctx,new ForeignKey[0]).Count==0,"Nessuna FK non inventa uguaglianze");
         var self=Key(104,1,1,"dbo","Orders","dbo","Orders","CustomerId","Id");
         var selfRows=JoinBuilder.Build(ctx,new[]{self});
-        Check(selfRows.Count==2 && selfRows.All(x=>x.Alias=="j"),"Self join: alias necessario nelle due direzioni");
+        Check(selfRows.Count==2 && selfRows.All(x=>x.Alias=="o2"),"Self join: alias necessario nelle due direzioni, dalle iniziali senza collidere con o");
         Check(selfRows.All(x=>x.Warning.Contains("alias necessario")),"Eccezione alias spiegata");
         var used=Join("SELECT * FROM Orders j");Resolve(used);
-        Check(JoinBuilder.Build(used,new[]{self}).All(x=>x.Alias=="j2"),"Alias necessario non collide");
+        Check(JoinBuilder.Build(used,new[]{self}).All(x=>x.Alias=="o"),"Alias necessario dalle iniziali della tabella");
         var incoming=Join("SELECT * FROM Customers");Resolve(incoming);
         Check(JoinBuilder.Build(incoming,new[]{OrdersCustomers()}).Single().Predicate=="Customers.Id = Orders.CustomerId","FK in entrata");
         var unusual=Key(105,1,6,"dbo","Orders","strange schema","Order Date","select","key value");unusual.ParentBare=false;

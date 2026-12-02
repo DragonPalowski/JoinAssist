@@ -110,7 +110,7 @@ namespace JoinAssist
                             {
                                 context.ReplaceLength = caret - context.ReplaceStart;
                                 return new AutomaticTrigger { Context = context, Caret = caret, Prefix = prefix, Mode = CompletionMode.Join,
-                                    BaseKey = context.JoinKind + "\0" + sql.Substring(0, context.ReplaceStart) + "\0" + sql.Substring(caret) };
+                                    BaseKey = context.JoinKind + "\0" + QueryStyle.Key(context.Style) + "\0" + sql.Substring(0, context.ReplaceStart) + "\0" + sql.Substring(caret) };
                             }
                         }
                         catch (InvalidOperationException) { }
@@ -321,6 +321,10 @@ namespace JoinAssist
         }
         public string Preview(JoinProposal proposal)
         {
+            using(PreferenceStore.Use(Context?.Style))return PreviewCore(proposal);
+        }
+        string PreviewCore(JoinProposal proposal)
+        {
             if(proposal.IsName)return proposal.CompletionText;
             if(!Context.PredicateOnly)return proposal.Sql(Context.JoinKind);
             return Mode==CompletionMode.PartialPredicate && !PredicateCompletion.Matches(PredicatePrefix,proposal.Predicate)?PredicateCompletion.Reverse(proposal.Predicate):proposal.Predicate;
@@ -328,7 +332,8 @@ namespace JoinAssist
         public string Insertion(JoinProposal proposal)
         {
             if (proposal.IsName) return proposal.CompletionText;
-            return Preview(proposal) + " ";
+            // A 2-JOIN path keeps its second line aligned with the line being completed.
+            return QueryStyle.Indent(Preview(proposal), Context?.Indent) + " ";
         }
         public int InsertionCaret(JoinProposal proposal,string insertion)
         {return proposal.CaretOffset.HasValue?Math.Max(0,Math.Min(insertion.Length,proposal.CaretOffset.Value)):insertion.Length;}

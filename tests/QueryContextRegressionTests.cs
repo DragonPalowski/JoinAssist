@@ -67,8 +67,62 @@ static class QueryContextRegressionTests
         Check(capped.Count(p=>p.Steps!=null)<=100 && capped.Count(p=>p.SharedKeyParent!=null)<=200,"caps still bound broad prefixes");
         Check(!capped.Any(p=>!p.IsName && !p.TargetTable.StartsWith("a",StringComparison.OrdinalIgnoreCase) && p.Steps==null && p.SharedKeyParent!=null),"capped shared keys are prefix matches only");
     }
+    // Builds proposals the way LoadAsync does (inside the query's style scope) and returns
+    // the text the editor would insert for the first proposal that matches pick.
+    static string Inserted(CatalogSnapshot catalog,List<ForeignKey> keys,string sample,Func<JoinProposal,bool> pick,out AutomaticTrigger trigger)
+    {
+        trigger=Trigger(sample);
+        new ShapeResolver(catalog,CancellationToken.None).ResolveAsync(trigger.Context,true).GetAwaiter().GetResult();
+        List<JoinProposal> items;
+        using(PreferenceStore.Use(trigger.Context.Style))items=trigger.OrderMatches(CompletionEngine.BuildJoinItems(catalog,trigger,keys));
+        var chosen=items.FirstOrDefault(pick);
+        return chosen==null?null:trigger.Insertion(chosen);
+    }
+    static void JoinFormatting()
+    {
+        var catalog=new CatalogSnapshot();
+        Func<int,string,string[],CatalogObject> table=(id,name,columns)=>{var o=new CatalogObject{Id=id,Name=name,Schema="dbo",Kind="U",BareAllowed=true,Loaded=true};o.Columns.AddRange(columns.Select(c=>new ColumnShape{Name=c,TypeName="int"}));catalog.Objects.Add(o);return o;};
+        table(1,"Visits_tb",new[]{"idVisit","idService"});table(2,"Services_tb",new[]{"idService"});table(4,"RateRevDetails_tb",new[]{"idRateRevDetail","idService"});
+        var keys=new List<ForeignKey>();int next=500;
+        Action<int,string,int,string> fk=(c,ct,p,pt)=>{var k=new ForeignKey{Id=next++,Name="FK_"+ct,ChildId=c,ParentId=p,ChildSchema="dbo",ChildTable=ct,ParentSchema="dbo",ParentTable=pt};k.Columns.Add(new KeyColumn{Ordinal=1,Child="idService",Parent="idService"});keys.Add(k);};
+        fk(1,"Visits_tb",2,"Services_tb");fk(4,"RateRevDetails_tb",2,"Services_tb");
+        Func<JoinProposal,bool> services=p=>!p.IsName && p.Steps==null && p.SharedKeyParent==null && p.TargetTable=="Services_tb";
+        Func<JoinProposal,bool> path=p=>p.Steps!=null && p.TargetTable=="RateRevDetails_tb";
+        AutomaticTrigger trigger;
+        PreferenceStore.Apply(new Preferences());
+        try
+        {
+            string text=Inserted(catalog,keys,"select *\r\nfrom Visits_tb\r\ninner join serv|",services,out trigger);
+            Check(text!=null && text.StartsWith("inner join Services_tb on Visits_tb.idService = Services_tb.idService",StringComparison.Ordinal),"typed lowercase JOIN keeps lowercase keywords: "+text);
+            text=Inserted(catalog,keys,"SELECT *\r\nFROM Visits_tb\r\nINNER JOIN serv|",services,out trigger);
+            Check(text!=null && text.StartsWith("INNER JOIN Services_tb ON ",StringComparison.Ordinal),"typed uppercase JOIN keeps uppercase keywords");
+            string lowerKey=Trigger("select * from Visits_tb inner join serv|").BaseKey,upperKey=Trigger("select * from Visits_tb INNER JOIN serv|").BaseKey;
+            Check(lowerKey!=upperKey,"a different keyword case starts a new completion session");
+            text=Inserted(catalog,keys,"select * from Visits_tb Inner Join serv|",services,out trigger);
+            Check(text!=null && text.StartsWith("inner join Services_tb on ",StringComparison.Ordinal),"mixed-case JOIN falls back to the query keywords");
+            text=Inserted(catalog,keys,"SELECT * FROM [dbo].[Visits_tb] INNER JOIN serv|",services,out trigger);
+            Check(text!=null && text.StartsWith("INNER JOIN [dbo].[Services_tb] ON [Visits_tb].[idService] = [dbo].[Services_tb].[idService]",StringComparison.Ordinal),"bracketed, schema-qualified query gets bracketed, qualified JOIN: "+text);
+            text=Inserted(catalog,keys,"SELECT * FROM dbo.Visits_tb INNER JOIN serv|",services,out trigger);
+            Check(text!=null && text.StartsWith("INNER JOIN dbo.Services_tb ON ",StringComparison.Ordinal),"schema-qualified query keeps schema without brackets: "+text);
+            text=Inserted(catalog,keys,"SELECT *\r\nFROM Visits_tb\r\n    INNER JOIN raterev|",path,out trigger);
+            Check(text!=null && text.StartsWith("INNER JOIN Services_tb ON ",StringComparison.Ordinal) && text.Contains("\r\n    INNER JOIN RateRevDetails_tb ON Services_tb.idService = RateRevDetails_tb.idService"),"second JOIN of a path keeps the line indentation: "+text);
+            text=Inserted(catalog,keys,"SELECT *\r\nFROM Visits_tb\r\n\tINNER JOIN raterev|",path,out trigger);
+            Check(text!=null && text.Contains("\r\n\tINNER JOIN RateRevDetails_tb"),"tab indentation preserved for path second line");
+            string manualSql="select *\r\n  from Visits_tb";var manual=QueryAnalyzer.Analyze(manualSql,manualSql.Length);
+            Check(manual.Indent=="  " && manual.Style!=null && !manual.Style.UppercaseKeywords,"manual JOIN context records indentation and query case");
+            var settings=new Preferences{FollowQueryStyle=false};PreferenceStore.Apply(settings);
+            text=Inserted(catalog,keys,"select * from [dbo].[Visits_tb] inner join serv|",services,out trigger);
+            Check(trigger.Context.Style==null && text!=null && text.StartsWith("INNER JOIN Services_tb ON Visits_tb.idService = ",StringComparison.Ordinal),"style following can be turned off: "+text);
+        }
+        finally{PreferenceStore.Apply(new Preferences());}
+        Check(JoinBuilder.AliasStem("priceListRevDetails_tb")=="plrd" && JoinBuilder.AliasStem("appointments_tb")=="a" && JoinBuilder.AliasStem("prescriptionBasicInfo_vw")=="pbi","alias initials from camelCase names without suffix");
+        Check(JoinBuilder.AliasStem("HTTPRequestLog")=="hrl" && JoinBuilder.AliasStem("tbl_customer_orders")=="co" && JoinBuilder.AliasStem("#copy")=="c" && JoinBuilder.AliasStem("123")=="j","alias initials for acronyms, prefixes, temp tables and fallback");
+        var reserved=new QueryContext();reserved.Tables.Add(new TableUse{Name="orderNotes"});
+        Check(JoinBuilder.NecessaryAlias(reserved,"orderNotes",0)=="on2","alias never becomes a reserved word");
+    }
     internal static void Run()
     {
+        JoinFormatting();
         CappedIndirectJoins();
         FollowingStatements();
         Check(Columns(";WITH Requests AS (SELECT r.Cu|, JSON_VALUE(j.[value], '$.id') AS JsonId FROM Orders r CROSS APPLY OPENJSON(r.Name) j) SELECT * FROM Requests;").Any(p=>p.SearchName=="CustomerId"),"base alias remains available inside a CTE with OPENJSON APPLY");

@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace JoinAssist
@@ -45,6 +46,8 @@ namespace JoinAssist
         public string Schema, Name, Alias, ResolvedSchema;
         public int ObjectId;
         public bool BareAllowed = true, NeedsQualifiedReference, IsVirtual, IsFunction, IsLocal;
+        // How the user wrote the table name (null when it was not a written table name).
+        public QuoteType? WrittenQuote;
         public int Offset;
         public int ScopeLevel;
         public QueryExpression Definition;
@@ -63,12 +66,16 @@ namespace JoinAssist
         public static string Format(string name)
         {
             if(PreferenceStore.Read.QuoteNames && !name.StartsWith("@",StringComparison.Ordinal))return Quote(name);
-            return formatted.GetOrAdd(name, n => {
-                IList<ParseError> errors;
-                var tokens = new TSql160Parser(true).GetTokenStream(new StringReader(n), out errors).Where(t => t.TokenType != TSqlTokenType.EndOfFile).ToList();
-                return errors.Count == 0 && tokens.Count == 1 && (tokens[0].TokenType == TSqlTokenType.Identifier || n.StartsWith("@", StringComparison.Ordinal) && tokens[0].TokenType == TSqlTokenType.Variable) && tokens[0].Text == n ? n : Quote(n);
-            });
+            return formatted.GetOrAdd(name, Plain);
         }
+        static string Plain(string n)
+        {
+            IList<ParseError> errors;
+            var tokens = new TSql160Parser(true).GetTokenStream(new StringReader(n), out errors).Where(t => t.TokenType != TSqlTokenType.EndOfFile).ToList();
+            return errors.Count == 0 && tokens.Count == 1 && (tokens[0].TokenType == TSqlTokenType.Identifier || n.StartsWith("@", StringComparison.Ordinal) && tokens[0].TokenType == TSqlTokenType.Variable) && tokens[0].Text == n ? n : Quote(n);
+        }
+        // True for a regular identifier that needs no brackets (not a reserved word).
+        public static bool IsPlain(string name) { return !string.IsNullOrEmpty(name) && !name.StartsWith("@", StringComparison.Ordinal) && formatted.GetOrAdd(name, Plain) == name; }
         public static string Decode(string name)
         {
             if (name.StartsWith("[", StringComparison.Ordinal)) return name.Substring(1, name.Length - 1 - (name.EndsWith("]", StringComparison.Ordinal) ? 1 : 0)).Replace("]]", "]");
@@ -88,6 +95,10 @@ namespace JoinAssist
         public bool ReplacesJoin, PredicateOnly;
         // Set when FK-path/shared-key candidates were truncated (see JoinPaths.Cap).
         public bool IndirectCapped;
+        // Format options inferred from the query (null: use the preferences as they are),
+        // and the indentation of the line where a JOIN is inserted.
+        public Preferences Style;
+        public string Indent = "";
         public TableUse LastJoinTarget;
         public string Diagnostic, DiagnosticCode;
         public readonly HashSet<string> AssignedColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -203,8 +214,29 @@ namespace JoinAssist
                 objectId != 0 && !t.IsVirtual && !t.IsFunction && t.ObjectId == objectId);
             if (!collision && !PreferenceStore.Read.AutomaticAliases) return null;
             var occupied = new HashSet<string>(context.Tables.Select(t => t.Alias ?? t.Name), StringComparer.OrdinalIgnoreCase);
-            string alias = "j"; for (int i = 2; occupied.Contains(alias); i++) alias = "j" + i;
+            string stem = AliasStem(name), alias = stem;
+            for (int i = 2; occupied.Contains(alias) || !SqlName.IsPlain(alias); i++) alias = stem + i;
             return alias;
+        }
+        // Initials of the words in the table name: priceListRevDetails_tb -> plrd,
+        // appointments_tb -> a. Only ASCII letters, so the alias never needs brackets.
+        internal static string AliasStem(string name)
+        {
+            string core = (name ?? "").TrimStart('#', '@');
+            foreach (string suffix in new[] { "_tbl", "_tb", "_vw", "_view" })
+                if (core.Length > suffix.Length && core.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) { core = core.Substring(0, core.Length - suffix.Length); break; }
+            foreach (string prefix in new[] { "tbl_", "tb_", "vw_" })
+                if (core.Length > prefix.Length && core.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) { core = core.Substring(prefix.Length); break; }
+            var initials = new StringBuilder();
+            for (int i = 0; i < core.Length && initials.Length < 6; i++)
+            {
+                char c = core[i];
+                if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z')) continue;
+                char previous = i > 0 ? core[i - 1] : '_';
+                bool word = !char.IsLetter(previous) || char.IsUpper(c) && (char.IsLower(previous) || i + 1 < core.Length && char.IsLower(core[i + 1]));
+                if (word) initials.Append(char.ToLowerInvariant(c));
+            }
+            return initials.Length == 0 ? "j" : initials.ToString();
         }
         static JoinProposal Make(TableUse source, SourceMap sourceMap, string targetSql, string alias, string name, string schema,
             string reference, SourceMap targetMap, ForeignKey fk, bool outgoing, string extra)
@@ -217,7 +249,49 @@ namespace JoinAssist
         }
         public static string InsertText(QueryContext context, JoinProposal proposal, string kind, string sql)
         {
-            return Environment.NewLine + proposal.Sql(kind) + Environment.NewLine;
+            using (PreferenceStore.Use(context.Style))
+                return Environment.NewLine + context.Indent + QueryStyle.Indent(proposal.Sql(kind), context.Indent) + Environment.NewLine;
         }
+    }
+    // Infers the format the user already writes in, so inserted JOINs do not switch case,
+    // brackets or schema style in the middle of a query. Each signal falls back to the
+    // preferences when the query is silent or mixed.
+    public static class QueryStyle
+    {
+        public static Preferences Detect(string sql, int replaceStart, int caret, bool replaces, IEnumerable<TableUse> tables)
+        {
+            var preferences = PreferenceStore.Read;
+            if (!preferences.FollowQueryStyle) return null;
+            bool? upper = null;
+            if (replaces) upper = Case(SqlAnalysis.Tokens(sql).Where(t => t.Offset >= replaceStart && t.Offset < caret && Keyword(t)).ToList());
+            if (upper == null) upper = Case(SqlAnalysis.Tokens(sql).Where(t => t.Offset < replaceStart && Keyword(t)).Reverse().Take(40).ToList(), true);
+            var written = tables.Where(t => t.WrittenQuote.HasValue && !t.IsLocal && !t.IsVirtual).ToList();
+            // A name that cannot be written without brackets says nothing about style.
+            var optional = written.Where(t => SqlName.IsPlain(t.Name)).ToList();
+            bool? quote = Signal(optional.Count(t => t.WrittenQuote == QuoteType.SquareBracket), optional.Count(t => t.WrittenQuote == QuoteType.NotQuoted));
+            bool? schema = Signal(written.Count(t => t.Schema != null), written.Count(t => t.Schema == null));
+            if (upper == null && quote == null && schema == null) return null;
+            var style = preferences.Copy();
+            if (upper != null) style.UppercaseKeywords = upper.Value;
+            if (quote != null) style.QuoteNames = quote.Value;
+            if (schema != null) style.AlwaysSchema = schema.Value;
+            return style;
+        }
+        public static string Key(Preferences style)
+        { return style == null ? "" : (style.UppercaseKeywords ? "U" : "l") + (style.QuoteNames ? "Q" : "p") + (style.AlwaysSchema ? "S" : "b"); }
+        public static string Indent(string text, string indent)
+        { return string.IsNullOrEmpty(indent) ? text : text.Replace(Environment.NewLine, Environment.NewLine + indent); }
+        static bool Keyword(TSqlParserToken token)
+        {
+            return SqlAnalysis.Significant(token) && token.TokenType != TSqlTokenType.Identifier && token.TokenType != TSqlTokenType.QuotedIdentifier &&
+                token.Text != null && token.Text.Length >= 2 && token.Text.All(char.IsLetter);
+        }
+        static bool? Case(IList<TSqlParserToken> words, bool majority = false)
+        {
+            int upper = words.Count(t => t.Text == t.Text.ToUpperInvariant()), lower = words.Count(t => t.Text == t.Text.ToLowerInvariant());
+            if (!majority) return words.Count > 0 && upper == words.Count ? true : words.Count > 0 && lower == words.Count ? (bool?)false : null;
+            return upper > lower ? true : lower > upper ? (bool?)false : null;
+        }
+        static bool? Signal(int yes, int no) { return yes > 0 && no == 0 ? true : no > 0 && yes == 0 ? (bool?)false : null; }
     }
 }

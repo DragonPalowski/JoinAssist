@@ -96,7 +96,7 @@ static class TemporaryJoinTests
         Check(source.Columns.Any(c=>c.SnapshotObjectId==1 && c.SnapshotColumn=="Id"),"separate descriptive origin is retained");
         items=Infer("SELECT Id INTO #union FROM Work UNION ALL SELECT Id FROM Work; CREATE TABLE #typed(Id int); SELECT * FROM #union u JOIN #typ|");
         Check(items.Count>0 && items.All(p=>!p.ScriptOnly),"a projection that loses origin IDs still requires connection validation when resolved using catalog types");
-        items=Infer(snapshot+"SELECT * FROM #copy JOIN #co|");Check(items.All(p=>p.Alias=="j" && p.Predicate.Contains("j.")),"self-join creates only the necessary distinct target alias");
+        items=Infer(snapshot+"SELECT * FROM #copy JOIN #co|");Check(items.All(p=>p.Alias=="c" && p.Predicate.Contains("c.")),"self-join creates only the necessary distinct target alias");
         Check(Infer("CREATE TABLE #gone(Id int); DROP TABLE #gone; SELECT * FROM Work JOIN #go|").Count==0,"dropped local cannot receive inferred predicate");
         Check(Infer("SELECT * FROM Work JOIN #future|; CREATE TABLE #future(Id int);").Count==0,"future declarations stay unavailable");
         trigger=Trigger("CREATE TABLE #typed(Id int); SELECT * FROM Work JOIN #typ|");

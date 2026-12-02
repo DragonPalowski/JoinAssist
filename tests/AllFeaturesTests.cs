@@ -289,7 +289,7 @@ static class AllFeaturesTests
         Check(JoinPaths.SharedKeys(context,keys).Single().Target=="dbo.ServicesRev_tb","CTE shadow forces physical target schema");context.Ctes.Clear();
         PreferenceStore.Apply(new Preferences{QuoteNames=true,AlwaysSchema=true,AutomaticAliases=true,UppercaseKeywords=false});
         p=JoinPaths.SharedKeys(context,keys).Single();
-        Check(p.Sql("INNER").StartsWith("inner join [dbo].[ServicesRev_tb] as [j] on",StringComparison.Ordinal) && p.Predicate.Contains("[j].[serviceKey]"),"inferred candidate honors schema, quoting, alias and casing preferences");
+        Check(p.Sql("INNER").StartsWith("inner join [dbo].[ServicesRev_tb] as [sr] on",StringComparison.Ordinal) && p.Predicate.Contains("[sr].[serviceKey]"),"inferred candidate honors schema, quoting, alias and casing preferences");
         PreferenceStore.Apply(new Preferences());
         context.PredicateOnly=true;context.LastJoinTarget=new TableUse{ObjectId=3,Name="ServicesRev_tb"};
         Check(JoinPaths.SharedKeys(context,keys).Count==0,"ON completion remains based on direct FK, not an inferred sibling relationship");context.PredicateOnly=false;
@@ -356,7 +356,7 @@ static class AllFeaturesTests
         string folder=Path.Combine(Path.GetTempPath(),"JoinAssist-tests-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);string path=Path.Combine(folder,"settings.json");
         try
         {
-            var prefs=new Preferences{Automatic=false,AcceptEnter=false,DelayMilliseconds=350,CacheMinutes=5,Shortcut="Ctrl+Shift+J",AlwaysSchema=true,QuoteNames=true,AutomaticAliases=true,UppercaseKeywords=false,JoinPaths=false,InsertIncludeDefaults=false};
+            var prefs=new Preferences{Automatic=false,AcceptEnter=false,DelayMilliseconds=350,CacheMinutes=5,Shortcut="Ctrl+Shift+J",AlwaysSchema=true,QuoteNames=true,AutomaticAliases=true,UppercaseKeywords=false,FollowQueryStyle=false,JoinPaths=false,InsertIncludeDefaults=false};
             PreferenceStore.Write(path,prefs);var restored=PreferenceStore.Load(path);
             Check(!restored.Automatic && !restored.AcceptEnter && restored.CacheMinutes==5 && restored.Shortcut=="Ctrl+Shift+J" && restored.DelayMilliseconds==350,"preferences round trip");
             Check(!restored.InsertIncludeDefaults,"INSERT default inclusion option persists");
@@ -364,7 +364,7 @@ static class AllFeaturesTests
             PreferenceStore.Write(path,new Preferences());Check(PreferenceStore.Load(path).Automatic,"atomic replacement");
             prefs.DelayMilliseconds=0;bool rejected=false;try{PreferenceStore.Write(path,prefs);}catch(ArgumentException){rejected=true;}Check(rejected && PreferenceStore.Load(path).Automatic,"invalid settings preserve saved file");prefs.DelayMilliseconds=350;
             PreferenceStore.Apply(prefs);Check(SqlName.Format("Orders")=="[Orders]" && SqlName.Format("@T")=="@T","quoting configurable; variables remain valid");
-            var results=Complete("SELECT * FROM Items JOIN Or|");Check(results.First(p=>!p.IsName).Sql("INNER").StartsWith("inner join [dbo].[Orders] as [j] on "),"schema aliases and keyword casing preferences");
+            var results=Complete("SELECT * FROM Items JOIN Or|");Check(results.First(p=>!p.IsName).Sql("INNER").StartsWith("inner join [dbo].[Orders] as [o] on "),"schema aliases and keyword casing preferences");
             var copy=PreferenceStore.Current;copy.DelayMilliseconds=1000;Check(PreferenceStore.Current.DelayMilliseconds==350,"current preference returns isolated copy");
             File.WriteAllText(path,"{");bool malformed=false;try{PreferenceStore.Load(path);}catch(ArgumentException){malformed=true;}Check(malformed,"malformed JSON rejected");
         }

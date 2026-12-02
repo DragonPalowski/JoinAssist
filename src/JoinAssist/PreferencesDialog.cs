@@ -6,7 +6,7 @@ namespace JoinAssist
 {
     public sealed class PreferencesDialog : Window
     {
-        readonly CheckBox automatic,enter,schema,quotes,aliases,uppercase,paths,insertDefaults,remember,keywords,filters;
+        readonly CheckBox automatic,enter,schema,quotes,aliases,uppercase,followStyle,paths,insertDefaults,remember,keywords,filters;
         readonly TextBox delay,cache;
         readonly ComboBox shortcut,tolerance;
         readonly TextBlock error;
@@ -84,6 +84,8 @@ namespace JoinAssist
             quotes=Check(format,"Usa sempre le parentesi quadre nei nuovi nomi",value.QuoteNames);
             aliases=Check(format,"Assegna alias alle nuove tabelle dei JOIN",value.AutomaticAliases);
             uppercase=Check(format,"Scrivi le parole chiave generate in MAIUSCOLO",value.UppercaseKeywords);
+            followStyle=Check(format,"Nei JOIN segui lo stile della query (maiuscole, parentesi quadre, schema)",value.FollowQueryStyle);
+            format.Children.Add(new TextBlock{Text="Con questa opzione maiuscole/minuscole seguono il JOIN che hai scritto o le parole chiave della query, e parentesi e schema seguono le tabelle già presenti. Le tre opzioni sopra valgono quando la query non dà indicazioni o le mescola.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,0)});
             format.Children.Add(new TextBlock{Text="Le scelte valgono per tutte le schede e vengono salvate per il prossimo avvio. Schema, parentesi e alias necessari per evitare ambiguità vengono comunque mantenuti. Le query esistenti non vengono riformattate.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
         }
         static StackPanel Tab(TabControl tabs,string title)
@@ -102,7 +104,7 @@ namespace JoinAssist
             int milliseconds,minutes;
             if(!int.TryParse(delay.Text,out milliseconds)||!int.TryParse(cache.Text,out minutes))throw new ArgumentException("Inserisci numeri interi per attesa e durata cache.");
             var value=new Preferences{Automatic=automatic.IsChecked==true,AcceptEnter=enter.IsChecked==true,DelayMilliseconds=milliseconds,CacheMinutes=minutes,Shortcut=shortcut.SelectedItem as string,
-                AlwaysSchema=schema.IsChecked==true,QuoteNames=quotes.IsChecked==true,AutomaticAliases=aliases.IsChecked==true,UppercaseKeywords=uppercase.IsChecked==true,JoinPaths=paths.IsChecked==true,InsertIncludeDefaults=insertDefaults.IsChecked==true};
+                AlwaysSchema=schema.IsChecked==true,QuoteNames=quotes.IsChecked==true,AutomaticAliases=aliases.IsChecked==true,UppercaseKeywords=uppercase.IsChecked==true,FollowQueryStyle=followStyle.IsChecked==true,JoinPaths=paths.IsChecked==true,InsertIncludeDefaults=insertDefaults.IsChecked==true};
             value.SearchTolerance=(SearchTolerance)tolerance.SelectedIndex;value.RememberChoices=remember.IsChecked==true;
             value.KeywordCompletion=keywords.IsChecked==true;value.FilterTemplates=filters.IsChecked==true;
             value.ExecutionCompletion=execution.IsChecked==true;

@@ -245,6 +245,10 @@ namespace JoinAssist
                 if (cte.QueryExpression.StartOffset + cte.QueryExpression.FragmentLength <= marker)
                     context.CteTargets.Add(CteUse(cte.ExpressionName.Value, null, cte, scope.Ctes));
             context.Locals = LocalTables.Read(sql, caret);
+            int lineStart = replaceStart == 0 ? 0 : sql.LastIndexOf('\n', replaceStart - 1) + 1, indentEnd = lineStart;
+            while (indentEnd < replaceStart && (sql[indentEnd] == ' ' || sql[indentEnd] == '\t')) indentEnd++;
+            context.Indent = sql.Substring(lineStart, indentEnd - lineStart);
+            context.Style = QueryStyle.Detect(sql, replaceStart, caret, replaces, context.Tables);
             return context;
         }
         public static QueryContext ExpressionScope(string sql, int start, int length)
@@ -338,7 +342,7 @@ namespace JoinAssist
                 CommonTableExpression cte;
                 var use = ids.Count == 1 && ctes.TryGetValue(name, out cte) ? CteUse(name, alias, cte, ctes) :
                     new TableUse { Name = name, Schema = ids.Count == 2 ? ids[0].Value : null, Alias = alias, Ctes = ctes, IsLocal = LocalTables.IsLocal(name) };
-                use.Offset = named.StartOffset; list.Add(use); return;
+                use.Offset = named.StartOffset; use.WrittenQuote = ids.Last().QuoteType; list.Add(use); return;
             }
             var variable = table as VariableTableReference;
             if (variable != null)

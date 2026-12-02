@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0 — 2026-12-02
+
+- Indent the second line of a **2 JOIN** path like the line being completed, in automatic completion and in the JOIN window. Previously it started at column 0 inside an indented query.
+- Make inserted JOINs follow the query's style, with the new option **Impostazioni → Formato SQL → Nei JOIN segui lo stile della query** (on by default). Keyword case follows the JOIN you typed (`inner join` stays lowercase), or the query's keywords when the typed JOIN is mixed or absent. Square brackets and schema follow the tables already written in the FROM. The existing format options still apply when the query gives no signal or mixes styles; names that need brackets or a schema still get them. Completion sessions reload when the detected style changes.
+- Generate aliases from the table name's initials (`priceListRevDetails_tb` → `plrd`, `appointments_tb` → `a`) instead of `j`, `j2`. Common `_tb`/`_vw`/`tbl_` affixes are ignored; a number is added on a collision and reserved words are never used. Aliases are still added only when needed, unless **Assegna alias alle nuove tabelle dei JOIN** is on.
+- Add synthetic regressions for case, brackets, schema, indentation, the opt-out and alias initials.
+
 ## 0.24.1 — 2026-12-02
 
 - Fix JOIN completion showing only ordinary table names in large schemas when the typed target is reachable through **1 JOIN · FK comuni** or a **2 JOIN** path. Indirect candidates were capped alphabetically before the typed name was applied, so widely shared parents (for example user/staff keys referenced by hundreds of tables) pushed later matching targets out of the list. The JOIN-mode name filter now applies before the caps.
