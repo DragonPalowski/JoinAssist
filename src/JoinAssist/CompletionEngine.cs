@@ -155,7 +155,8 @@ namespace JoinAssist
         }
         public static List<JoinProposal> BuildJoinItems(CatalogSnapshot catalog, AutomaticTrigger trigger, IEnumerable<ForeignKey> keys)
         {
-            var result=JoinItems(trigger.Context,keys,catalog);
+            // In JOIN mode the typed name filters capped indirect candidates before truncation.
+            var result=JoinItems(trigger.Context,keys,catalog,trigger.Mode==CompletionMode.Join?(Func<JoinProposal,bool>)trigger.Matches:null);
             if(trigger.Mode==CompletionMode.PartialPredicate && trigger.NameFallback!=null)
             {
                 var fallback=trigger.NameFallback;
@@ -168,14 +169,14 @@ namespace JoinAssist
             if (trigger.Mode == CompletionMode.Join) result.AddRange(TableItems(catalog, trigger, result));
             return result;
         }
-        public static List<JoinProposal> JoinItems(QueryContext context,IEnumerable<ForeignKey> keys,CatalogSnapshot catalog)
+        public static List<JoinProposal> JoinItems(QueryContext context,IEnumerable<ForeignKey> keys,CatalogSnapshot catalog,Func<JoinProposal,bool> wanted=null)
         {
             var all=keys.ToList();var result=JoinBuilder.Build(context,all);
             if(PreferenceStore.Read.JoinPaths)
             {
                 var direct=new HashSet<string>(result.Select(p=>p.Sql(context.JoinKind)),StringComparer.Ordinal);
-                result.AddRange(JoinPaths.SharedKeys(context,all).Where(p=>!direct.Contains(p.Sql(context.JoinKind))));
-                result.AddRange(JoinPaths.Build(context,all,catalog));
+                result.AddRange(JoinPaths.SharedKeys(context,all,wanted).Where(p=>!direct.Contains(p.Sql(context.JoinKind))));
+                result.AddRange(JoinPaths.Build(context,all,catalog,wanted));
             }
             return result.OrderBy(p=>p.ContextRank).ToList();
         }

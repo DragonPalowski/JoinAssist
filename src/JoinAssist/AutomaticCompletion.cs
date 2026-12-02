@@ -190,7 +190,9 @@ namespace JoinAssist
             if(autoOnly)popup.IsOpen=false;
             if (trigger == null) {spaceSnapshot=null; suppressedKey = null; CloseSession(); report(diagnostic??(manualRequested?"Punto non riconosciuto: usa FROM, JOIN, tabella.colonna oppure una posizione di colonna SQL.":"JoinAssist pronto."));return; }
             if (trigger.BaseKey == suppressedKey) return;
-            bool reload=current!=null && PersonalRules.RequiresReload(current.Trigger,trigger,current.Error!=null);
+            bool reload=current!=null && (PersonalRules.RequiresReload(current.Trigger,trigger,current.Error!=null) ||
+                // Truncated indirect JOIN candidates were filtered by the prefix typed at load time.
+                current.Capped && current.LoadedPrefix!=string.Join(".",trigger.Prefix));
             if (current != null && current.Trigger.BaseKey == trigger.BaseKey && !reload)
             {
                 current.Trigger = trigger;
@@ -200,7 +202,7 @@ namespace JoinAssist
                 return;
             }
             CloseSession();
-            var session = new Session { Trigger = trigger,AutoOnly=autoOnly,AutoRule=enabled && ReferenceEquals(spaceSnapshot,snapshot) && view.Caret.Position.BufferPosition.Position==spaceCaret,AutoCaret=spaceCaret,AutoSnapshot=spaceSnapshot };
+            var session = new Session { Trigger = trigger,LoadedPrefix=string.Join(".",trigger.Prefix),AutoOnly=autoOnly,AutoRule=enabled && ReferenceEquals(spaceSnapshot,snapshot) && view.Caret.Position.BufferPosition.Position==spaceCaret,AutoCaret=spaceCaret,AutoSnapshot=spaceSnapshot };
             spaceSnapshot=null;
             current = session;
             try
@@ -241,6 +243,7 @@ namespace JoinAssist
             {
                 session.Proposals = await Task.Run(() => CompletionEngine.LoadAsync(session.Connection==null?null:session.Connection.Connection, sourceTrigger, token,session.Connection==null?null:session.Connection.CacheScope));
                 session.Diagnostic=sourceTrigger.Context.Diagnostic;
+                session.Capped=sourceTrigger.Context.IndirectCapped;
             }
             catch (OperationCanceledException) { session.Error = "[JA-TIMEOUT-01] Tempo di attesa scaduto. Verifica la connessione e riprova."; }
             catch (Exception ex)
@@ -477,7 +480,8 @@ namespace JoinAssist
             public SsmsConnection Connection;
             public List<JoinProposal> Proposals = new List<JoinProposal>();
             public CancellationTokenSource Cancel = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            public bool Finished, Closed, ManualSelection,AutoOnly;
+            public bool Finished, Closed, ManualSelection,AutoOnly,Capped;
+            public string LoadedPrefix;
             public string Error,Diagnostic;
         }
     }

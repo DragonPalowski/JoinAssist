@@ -37,8 +37,39 @@ static class QueryContextRegressionTests
         var sources=trigger.Qualifier.Length==0?trigger.Context.Tables:ShapeResolver.MatchTables(trigger.Context.Tables.Concat(trigger.Context.OuterTables),trigger.Qualifier);
         return trigger.OrderMatches(CompletionEngine.ColumnItems(sources,true));
     }
+    // Synthetic large schema: hundreds of tables share Staff_tb, so indirect candidates exceed the
+    // caps. The typed JOIN name must filter before truncation, not after an alphabetical cut.
+    static void CappedIndirectJoins()
+    {
+        var catalog=new CatalogSnapshot();
+        Func<int,string,string[],CatalogObject> table=(id,name,columns)=>{var o=new CatalogObject{Id=id,Name=name,Schema="dbo",Kind="U",BareAllowed=true,Loaded=true};o.Columns.AddRange(columns.Select(c=>new ColumnShape{Name=c,TypeName="int"}));catalog.Objects.Add(o);return o;};
+        table(1,"VisitDetails_tb",new[]{"idVisitDetail","idService","idUser"});table(2,"Services_tb",new[]{"idService"});table(3,"Staff_tb",new[]{"idUser"});
+        table(4,"RateRevDetails_tb",new[]{"idRateRevDetail","idService","idRateRev"});
+        int next=100;var keys=new List<ForeignKey>();
+        Action<int,string,string,int,string,string> fk=(c,ct,cc,p,pt,pc)=>{var k=new ForeignKey{Id=next++,Name="FK_"+ct+"_"+cc,ChildId=c,ParentId=p,ChildSchema="dbo",ChildTable=ct,ParentSchema="dbo",ParentTable=pt};k.Columns.Add(new KeyColumn{Ordinal=1,Child=cc,Parent=pc});keys.Add(k);};
+        fk(1,"VisitDetails_tb","idService",2,"Services_tb","idService");fk(1,"VisitDetails_tb","idUser",3,"Staff_tb","idUser");
+        fk(4,"RateRevDetails_tb","idService",2,"Services_tb","idService");
+        for(int i=0;i<300;i++){string name="aFiller"+i.ToString("000")+"_tb";table(1000+i,name,new[]{"idUser"});fk(1000+i,name,"idUser",3,"Staff_tb","idUser");}
+        foreach(string typed in new[]{"raterev","RateRevD","rrd"})
+        {
+            var trigger=Trigger("SELECT *\r\nFROM VisitDetails_tb\r\nINNER JOIN "+typed+"|\r\nWHERE VisitDetails_tb.idUser = 1");
+            new ShapeResolver(catalog,CancellationToken.None).ResolveAsync(trigger.Context,true).GetAwaiter().GetResult();
+            var items=trigger.OrderMatches(CompletionEngine.BuildJoinItems(catalog,trigger,keys));
+            Check(items.Any(p=>p.SharedKeyParent=="dbo.Services_tb" && p.Predicate=="VisitDetails_tb.idService = RateRevDetails_tb.idService"),"shared-key JOIN survives a large schema: "+typed);
+            Check(items.Any(p=>p.Steps!=null && p.TargetTable=="RateRevDetails_tb" && p.Steps[0].TargetTable=="Services_tb"),"2-JOIN path survives a large schema: "+typed);
+            Check(!items.Any(p=>p.IsName && p.TargetTable=="RateRevDetails_tb"),"a relationship replaces the bare table name: "+typed);
+            Check(!trigger.Context.IndirectCapped,"filtered candidates stay within caps: "+typed);
+        }
+        var broad=Trigger("SELECT * FROM VisitDetails_tb INNER JOIN a|");
+        new ShapeResolver(catalog,CancellationToken.None).ResolveAsync(broad.Context,true).GetAwaiter().GetResult();
+        var capped=CompletionEngine.BuildJoinItems(catalog,broad,keys);
+        Check(broad.Context.IndirectCapped,"a broad prefix records truncation so a longer prefix reloads");
+        Check(capped.Count(p=>p.Steps!=null)<=100 && capped.Count(p=>p.SharedKeyParent!=null)<=200,"caps still bound broad prefixes");
+        Check(!capped.Any(p=>!p.IsName && !p.TargetTable.StartsWith("a",StringComparison.OrdinalIgnoreCase) && p.Steps==null && p.SharedKeyParent!=null),"capped shared keys are prefix matches only");
+    }
     internal static void Run()
     {
+        CappedIndirectJoins();
         FollowingStatements();
         Check(Columns(";WITH Requests AS (SELECT r.Cu|, JSON_VALUE(j.[value], '$.id') AS JsonId FROM Orders r CROSS APPLY OPENJSON(r.Name) j) SELECT * FROM Requests;").Any(p=>p.SearchName=="CustomerId"),"base alias remains available inside a CTE with OPENJSON APPLY");
         JsonSources();

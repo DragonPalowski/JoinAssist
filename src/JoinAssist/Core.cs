@@ -86,6 +86,8 @@ namespace JoinAssist
         public int ReplaceStart, ReplaceLength;
         public string JoinKind = "INNER";
         public bool ReplacesJoin, PredicateOnly;
+        // Set when FK-path/shared-key candidates were truncated (see JoinPaths.Cap).
+        public bool IndirectCapped;
         public TableUse LastJoinTarget;
         public string Diagnostic, DiagnosticCode;
         public readonly HashSet<string> AssignedColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
