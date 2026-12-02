@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.1 — 2026-12-02
+
+- Fix JOIN completion showing only ordinary table names in large schemas when the typed target is reachable through **1 JOIN · FK comuni** or a **2 JOIN** path. Indirect candidates were capped alphabetically before the typed name was applied, so widely shared parents (for example user/staff keys referenced by hundreds of tables) pushed later matching targets out of the list. The JOIN-mode name filter now applies before the caps.
+- Record when an indirect candidate cap is actually reached and reload the completion session when such a truncated list was loaded for a different prefix, instead of refiltering an incomplete list while typing. Caps still bound work and popup size for broad prefixes; direct FK proposals, ON/partial ON completion and inferred-relationship labels are unchanged.
+- Add a synthetic large-schema regression covering shared-key and two-hop candidates, prefix/abbreviation matching and truncation tracking. No live database, installed extension or user settings are used by the tests.
+- Make the WPF window tests lay out their windows explicitly. Help, uninstall and other window checks previously passed only when the optional `JOINASSIST_TEST_PREVIEW` image folder was set, so a clean build stopped at the compact Help scroll check.
+
 ## 0.24.0 — 2026-11-26
 
 - Add general, optional ON suggestions for local temporary/table-variable sources defined in the script: CREATE TABLE, DECLARE TABLE and resolvable SELECT INTO, in both directions and between two locals. Prefer complete keys mapped through direct projection origins and actual enabled origin FKs; then offer complete declared/source keys by name, followed by separate equalities for same-name, compatible-type columns. Composite-key claims require every member; ambiguous/unknown/incompatible columns are skipped.

@@ -292,9 +292,12 @@ static class NativeMenuTests
     }
     internal static void Preview(Window window,string name)
     {
-        string folder=Environment.GetEnvironmentVariable("JOINASSIST_TEST_PREVIEW");if(string.IsNullOrEmpty(folder))return;
-        Directory.CreateDirectory(folder);var content=(FrameworkElement)window.Content;
+        // Test windows are never shown. Always lay them out, so layout/theme checks after a
+        // preview behave the same whether or not JOINASSIST_TEST_PREVIEW requests images.
+        var content=(FrameworkElement)window.Content;
         content.Measure(new Size(window.Width-40,window.Height-70));content.Arrange(new Rect(0,0,window.Width-40,window.Height-70));content.UpdateLayout();
+        string folder=Environment.GetEnvironmentVariable("JOINASSIST_TEST_PREVIEW");if(string.IsNullOrEmpty(folder))return;
+        Directory.CreateDirectory(folder);
         var image=new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.Width-40,(int)window.Height-70,96,96,PixelFormats.Pbgra32);
         var background=new DrawingVisual();using(var drawing=background.RenderOpen())drawing.DrawRectangle(window.Background,null,new Rect(0,0,image.PixelWidth,image.PixelHeight));image.Render(background);image.Render(content);
         var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));using(var file=File.Create(Path.Combine(folder,name)))png.Save(file);
