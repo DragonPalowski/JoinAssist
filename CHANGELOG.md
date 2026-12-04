@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.26.0 — 2026-12-04
 
 - Highlight the other occurrences of the name under the caret, with no selection needed, more strongly than SSMS's selection matches. Selecting exactly one name works too. Case, brackets, quotes, strings and comments are handled. Table aliases are scope-aware: the FROM definition gets its own color, only the references of that query are marked (correlated subqueries included), and a subquery that redeclares the alias is excluded. Local variables are limited to their batch. DECLARE, parameters, `CREATE TABLE #t`, `SELECT … INTO` and CTE names are marked as definitions.
 - Highlight matching pairs at the caret: parentheses, BEGIN/END, BEGIN TRY/END TRY, BEGIN CATCH/END CATCH, CASE/END and transactions. With nested transactions, COMMIT closes the innermost one, ROLLBACK closes all of them, and `ROLLBACK TRAN name` pairs with its `SAVE TRAN`. IF/ELSE branches, IF without ELSE, `@@TRANCOUNT`/`XACT_STATE()` guards and TRY/CATCH are followed, so every possible COMMIT/ROLLBACK is shown. Transactions may span GO. Unmatched elements are marked in red.
