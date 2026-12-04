@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Highlight the other occurrences of the name under the caret, with no selection needed, more strongly than SSMS's selection matches. Selecting exactly one name works too. Case, brackets, quotes, strings and comments are handled. Table aliases are scope-aware: the FROM definition gets its own color, only the references of that query are marked (correlated subqueries included), and a subquery that redeclares the alias is excluded. Local variables are limited to their batch. DECLARE, parameters, `CREATE TABLE #t`, `SELECT … INTO` and CTE names are marked as definitions.
+- Highlight matching pairs at the caret: parentheses, BEGIN/END, BEGIN TRY/END TRY, BEGIN CATCH/END CATCH, CASE/END and transactions. With nested transactions, COMMIT closes the innermost one, ROLLBACK closes all of them, and `ROLLBACK TRAN name` pairs with its `SAVE TRAN`. IF/ELSE branches, IF without ELSE, `@@TRANCOUNT`/`XACT_STATE()` guards and TRY/CATCH are followed, so every possible COMMIT/ROLLBACK is shown. Transactions may span GO. Unmatched elements are marked in red.
+- Add **Impostazioni → Evidenziazione**, with both functions on by default, and four color entries in **Fonts and Colors** (`JoinAssist - …`). Analysis runs off the UI thread on a copy of the text, never edits or executes SQL, and skips tabs over 500,000 characters. Add a built-in guide topic and [HIGHLIGHTS.md](docs/HIGHLIGHTS.md).
+- Add synthetic regressions for pairs, transaction control flow, alias scopes, definitions, settings and the editor tagger/format exports.
+
 ## 0.25.0 — 2026-12-02
 
 - Indent the second line of a **2 JOIN** path like the line being completed, in automatic completion and in the JOIN window. Previously it started at column 0 inside an indented query.

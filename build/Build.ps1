@@ -56,6 +56,7 @@ $taskSources += Join-Path $taskSourceRoot 'RulesEditor.cs'
 $taskSources += @('WorkflowSql.cs','WorkflowMetadata.cs','QueryLibrary.cs','WorkflowDialog.cs','InlineFields.cs','RuleProbeDialog.cs') | ForEach-Object { Join-Path $taskSourceRoot $_ }
 $taskSources += @('HelpContent.cs','HelpDialog.cs') | ForEach-Object { Join-Path $taskSourceRoot $_ }
 $taskSources += @('ExtensionRemoval.cs','UninstallDialog.cs') | ForEach-Object { Join-Path $taskSourceRoot $_ }
+$taskSources += @('SqlHighlights.cs','HighlightTagger.cs') | ForEach-Object { Join-Path $taskSourceRoot $_ }
 $taskWorker = Join-Path $taskBuild 'JoinAssist.UpdateInstaller.exe'
 & $taskCompiler /nologo /noconfig /nostdlib+ /target:winexe /langversion:latest /deterministic+ /optimize+ /warnaserror+ "/out:$taskWorker" $taskReferences (Join-Path $taskSourceRoot 'DeferredInstall.cs') (Join-Path $taskSourceRoot 'UpdateInstaller.cs') $taskVersionSource
 if ($LASTEXITCODE -ne 0) { throw 'Compilazione componente aggiornamento non riuscita.' }
@@ -86,13 +87,14 @@ $taskExtraTests += (Join-Path $taskSourceRoot 'ExecutionCompletion.cs'),(Join-Pa
 $taskExtraTests += (Join-Path $taskSourceRoot 'ExecutionSafety.cs'),(Join-Path $taskTestsRoot 'ExecutionSafetyTests.cs')
 $taskExtraTests += (Join-Path $taskTestsRoot 'JoinLayoutTests.cs'),(Join-Path $taskTestsRoot 'RemovalTests.cs'),(Join-Path $taskSourceRoot 'ExtensionRemoval.cs')
 $taskExtraTests += (Join-Path $taskSourceRoot 'WorkflowSql.cs'),(Join-Path $taskSourceRoot 'WorkflowMetadata.cs'),(Join-Path $taskSourceRoot 'QueryLibrary.cs')
+$taskExtraTests += (Join-Path $taskSourceRoot 'SqlHighlights.cs'),(Join-Path $taskTestsRoot 'HighlightTests.cs')
 $taskExtraTests += (Join-Path $taskSourceRoot 'TypingTemplates.cs'),(Join-Path $taskTestsRoot 'TypingTemplateTests.cs'),(Join-Path $taskSourceRoot 'PersonalRules.cs'),(Join-Path $taskTestsRoot 'PersonalRuleTests.cs')
 & $taskCompiler /nologo /noconfig /nostdlib+ /target:exe /langversion:latest /deterministic+ /optimize+ /warnaserror+ "/out:$taskTests" $taskReferences $taskExtraTests (Join-Path $taskTestsRoot 'Tests.cs') (Join-Path $taskTestsRoot 'FakeDatabaseTests.cs') (Join-Path $taskTestsRoot 'UpdateTests.cs') (Join-Path $taskSourceRoot 'Core.cs') (Join-Path $taskSourceRoot 'SqlAnalysis.cs') (Join-Path $taskSourceRoot 'Catalog.cs') (Join-Path $taskSourceRoot 'CompletionEngine.cs') (Join-Path $taskSourceRoot 'Metadata.cs') (Join-Path $taskSourceRoot 'AutomaticTrigger.cs') (Join-Path $taskSourceRoot 'Updates.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Compilazione test non riuscita.' }
 & $taskTests $taskIde
 if ($LASTEXITCODE -ne 0) { throw 'Test non superati: pacchetto non generato.' }
 $taskEditorTests = Join-Path $taskBuild 'JoinAssist.EditorSmokeTests.exe'
-& $taskCompiler /nologo /noconfig /nostdlib+ /target:exe /langversion:latest /deterministic+ /optimize+ /warnaserror+ "/out:$taskEditorTests" "/reference:$taskDll" $taskReferences (Join-Path $taskTestsRoot 'NativeMenuTests.cs') (Join-Path $taskTestsRoot 'EditorSmokeTests.cs') (Join-Path $taskTestsRoot 'ControllerCommitTests.cs') (Join-Path $taskTestsRoot 'DeleteEditorTests.cs') (Join-Path $taskTestsRoot 'WorkflowWindowTests.cs') (Join-Path $taskTestsRoot 'WorkflowEditorTests.cs') (Join-Path $taskTestsRoot 'HelpTests.cs') (Join-Path $taskTestsRoot 'RemovalWindowTests.cs') (Join-Path $taskTestsRoot 'ExecutionSafetyWindowTests.cs')
+& $taskCompiler /nologo /noconfig /nostdlib+ /target:exe /langversion:latest /deterministic+ /optimize+ /warnaserror+ "/out:$taskEditorTests" "/reference:$taskDll" $taskReferences (Join-Path $taskTestsRoot 'NativeMenuTests.cs') (Join-Path $taskTestsRoot 'EditorSmokeTests.cs') (Join-Path $taskTestsRoot 'ControllerCommitTests.cs') (Join-Path $taskTestsRoot 'DeleteEditorTests.cs') (Join-Path $taskTestsRoot 'WorkflowWindowTests.cs') (Join-Path $taskTestsRoot 'WorkflowEditorTests.cs') (Join-Path $taskTestsRoot 'HelpTests.cs') (Join-Path $taskTestsRoot 'HighlightEditorTests.cs') (Join-Path $taskTestsRoot 'RemovalWindowTests.cs') (Join-Path $taskTestsRoot 'ExecutionSafetyWindowTests.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Compilazione test editor non riuscita.' }
 & $taskEditorTests $taskIde $taskDll
 if ($LASTEXITCODE -ne 0) { throw 'Test del controller editor non superati: pacchetto non generato.' }

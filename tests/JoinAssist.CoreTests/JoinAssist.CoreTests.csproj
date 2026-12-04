@@ -67,6 +67,8 @@
     <Compile Include="..\..\src\JoinAssist\DeletePlanner.cs" />
     <Compile Include="..\DeletePlannerTests.cs" />
     <Compile Include="..\..\src\JoinAssist\IncrementalSql.cs" />
+    <Compile Include="..\HighlightTests.cs" />
+    <Compile Include="..\..\src\JoinAssist\SqlHighlights.cs" />
     <Compile Include="..\DeferredInstallTests.cs" />
     <Compile Include="..\..\src\JoinAssist\DeferredInstall.cs" />
   </ItemGroup>

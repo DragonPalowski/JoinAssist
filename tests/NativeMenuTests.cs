@@ -59,7 +59,7 @@ static class NativeMenuTests
         Check(ReferenceEquals(window.Background,light),"theme changes update an open window");window.Close();
         var settings=new PreferencesDialog();
         var tabs=((DockPanel)settings.Content).Children.OfType<TabControl>().Single();
-        Check(tabs.Items.Count==6 && tabs.Items.Cast<TabItem>().Select(t=>t.Header as string).SequenceEqual(new[]{"Completamento","Formato SQL","Cache","Ricerca","Regole","DELETE"}),"settings include independent DELETE limits page");
+        Check(tabs.Items.Count==7 && tabs.Items.Cast<TabItem>().Select(t=>t.Header as string).SequenceEqual(new[]{"Completamento","Formato SQL","Cache","Ricerca","Regole","DELETE","Evidenziazione"}),"settings include independent DELETE limits and highlight pages");
         tabs.SelectedIndex=3;Preview(settings,"search-settings.png");settings.Close();
         ThemeWindows(plugin);
         RulesWindows(plugin);

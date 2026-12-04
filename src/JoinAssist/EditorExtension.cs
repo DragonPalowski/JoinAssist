@@ -26,11 +26,14 @@ namespace JoinAssist
         [Import(AllowDefault=true)] public ICompletionBroker CompletionBroker = null;
         public void TextViewCreated(IWpfTextView view)
         {
-            ITextDocument doc;
-            bool sql=view.TextDataModel.ContentType.TypeName.IndexOf("sql",StringComparison.OrdinalIgnoreCase)>=0;
-            if(!sql && Documents.TryGetTextDocument(view.TextBuffer,out doc))sql=string.Equals(Path.GetExtension(doc.FilePath),".sql",StringComparison.OrdinalIgnoreCase);
-            if(sql && !view.Properties.ContainsProperty(typeof(JoinEditorController)))
+            if(IsSql(view,Documents) && !view.Properties.ContainsProperty(typeof(JoinEditorController)))
                 view.Properties.AddProperty(typeof(JoinEditorController),new JoinEditorController(view,Adapters,CompletionBroker));
+        }
+        internal static bool IsSql(ITextView view,ITextDocumentFactoryService documents)
+        {
+            ITextDocument doc;
+            if(view.TextDataModel.ContentType.TypeName.IndexOf("sql",StringComparison.OrdinalIgnoreCase)>=0)return true;
+            return documents!=null && documents.TryGetTextDocument(view.TextBuffer,out doc) && string.Equals(Path.GetExtension(doc.FilePath),".sql",StringComparison.OrdinalIgnoreCase);
         }
     }
     internal sealed class JoinEditorController : IDisposable

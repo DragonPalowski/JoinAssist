@@ -18,6 +18,7 @@ namespace JoinAssist
         readonly TextBox tableSelectTop;
         readonly TextBox deleteTables,deleteLinks;
         readonly CheckBox temporaryJoins;
+        readonly CheckBox highlightOccurrences,highlightPairs;
         readonly TabControl tabs;
         public PreferencesDialog():this(null){}
         internal PreferencesDialog(Func<SsmsConnection> connection)
@@ -31,13 +32,14 @@ namespace JoinAssist
             var cancel=new Button{Content="Annulla",IsCancel=true,Padding=new Thickness(18,6,18,6),Margin=new Thickness(0,0,8,0)};buttons.Children.Add(cancel);cancel.Click+=(s,e)=>Close();
             var save=new Button{Content="Salva",IsDefault=true,Padding=new Thickness(18,6,18,6)};buttons.Children.Add(save);save.Click+=Save;
             tabs=new TabControl();root.Children.Add(tabs);
-            HelpGuide.Attach(this,buttons,()=>new[]{"cache","format","cache","completion","rules","delete"}[Math.Max(0,tabs.SelectedIndex)]);
+            HelpGuide.Attach(this,buttons,()=>new[]{"cache","format","cache","completion","rules","delete","highlight"}[Math.Max(0,tabs.SelectedIndex)]);
             var body=Tab(tabs,"Completamento");
             var format=Tab(tabs,"Formato SQL");
             var metadata=Tab(tabs,"Cache");
             var search=Tab(tabs,"Ricerca");
             var personal=Tab(tabs,"Regole");
             var deletion=Tab(tabs,"DELETE");
+            var highlight=Tab(tabs,"Evidenziazione");
             var value=PreferenceStore.Current;
             deletion.Children.Add(new TextBlock{Text="Limiti per preparare DELETE con dipendenze",TextWrapping=TextWrapping.Wrap});
             deleteTables=Number(deletion,"Numero massimo di tabelle (1–512, inclusa quella iniziale)",value.DeleteTableLimit);
@@ -45,6 +47,11 @@ namespace JoinAssist
             deletion.Children.Add(new TextBlock{Text="Valori iniziali: 64 tabelle e 256 collegamenti. Se un limite viene superato puoi comunque consultare tabelle, percorsi e motivo del blocco. Aumenta i limiti e riapri il comando per ricalcolare il piano. Non vengono saltate dipendenze e non viene inserito uno script parziale.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,14,0,0)});
             deletion.Children.Add(new TextBlock{Text="Il conteggio riguarda le relazioni dello schema, non le righe che soddisfano il WHERE. Non legge né conta i dati. Restano attivi i controlli su cicli, trigger, chiavi e altre forme non supportate; lo script di prova termina con ROLLBACK.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,14,0,0)});
             rules=new RulesEditor(value.Rules,connection);personal.Children.Add(rules);
+            highlightOccurrences=Check(highlight,"Evidenzia le altre occorrenze del nome sotto il cursore (anche senza selezione)",value.HighlightOccurrences);
+            highlight.Children.Add(new TextBlock{Text="Su un alias evidenzia la sua definizione nel FROM e i soli usi nella stessa query; una sottoquery con lo stesso alias resta esclusa. Le variabili valgono fino al GO. Stringhe, commenti e parole chiave non vengono evidenziati.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
+            highlightPairs=Check(highlight,"Evidenzia la coppia corrispondente: parentesi, BEGIN/END, BEGIN TRY/CATCH, CASE/END e transazioni",value.HighlightPairs);
+            highlight.Children.Add(new TextBlock{Text="Metti il cursore accanto a una parentesi o su una parola chiave. BEGIN TRAN mostra COMMIT/ROLLBACK che la chiudono, anche con transazioni annidate, IF/ELSE e CATCH. In rosso un elemento senza corrispondenza. È un'analisi del testo: non segue SQL dinamico o procedure richiamate.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
+            highlight.Children.Add(new TextBlock{Text="Colori: Strumenti → Opzioni → Ambiente → Tipi di carattere e colori, voci «JoinAssist - …». Primo piano è il bordo, sfondo il riempimento.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,0)});
             automatic=Check(body,"Apri le proposte mentre scrivo",value.Automatic);
             enter=Check(body,"Accetta anche con Invio (Tab è sempre attivo)",value.AcceptEnter);
             keywords=Check(body,"Completa le parole chiave SQL con Tab (SELECT, FROM, WHERE…)",value.KeywordCompletion);
@@ -110,6 +117,7 @@ namespace JoinAssist
             value.ExecutionCompletion=execution.IsChecked==true;
             value.ExecutionSafety=executionSafety.IsChecked==true;
             value.TemporaryJoins=temporaryJoins.IsChecked==true;
+            value.HighlightOccurrences=highlightOccurrences.IsChecked==true;value.HighlightPairs=highlightPairs.IsChecked==true;
             int tableLimit,linkLimit;
             if(!int.TryParse(deleteTables.Text,out tableLimit) || !int.TryParse(deleteLinks.Text,out linkLimit))throw new ArgumentException("Inserisci numeri interi per i limiti DELETE.");
             value.DeleteTableLimit=tableLimit;value.DeleteLinkLimit=linkLimit;

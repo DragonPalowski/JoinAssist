@@ -32,6 +32,9 @@ namespace JoinAssist
         public bool TableSelect {get;set;}
         public bool ExecutionCompletion {get;set;}
         public bool ExecutionSafety {get;set;} = true;
+        // Editor highlights at the caret: same names/aliases, and matching parentheses or keyword pairs.
+        public bool HighlightOccurrences {get;set;} = true;
+        public bool HighlightPairs {get;set;} = true;
         public int DeleteTableLimit {get;set;} = DeletePlanner.DefaultTableLimit;
         public int DeleteLinkLimit {get;set;} = DeletePlanner.DefaultLinkLimit;
         public int TableSelectTop {get;set;}
