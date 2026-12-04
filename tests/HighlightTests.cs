@@ -129,6 +129,17 @@ static class HighlightTests
         string rethrow = "BEGIN TRY BEGIN TRAN COMMIT END TRY BEGIN CATCH ROLLBACK TRAN\nTHROW END CATCH";
         Expect(PairsAt(rethrow, "ROLLBACK", 0, 1), "P:BEGIN TRAN P:ROLLBACK TRAN", "THROW after ROLLBACK TRAN is not a savepoint name");
         Expect(PairsAt(rethrow, "END CATCH", 0, 1), "P:BEGIN CATCH P:END CATCH", "THROW keeps END CATCH paired");
+        string named = "begin tran t\n    begin tran f\n    rollback tran f\nrollback tran t";
+        Expect(PairsAt(named, "rollback tran f", 0, 2), "U:rollback tran", "ROLLBACK TRAN with an inner transaction name is error 6401");
+        Expect(PairsAt(named, "rollback tran t", 0, 2), "P:begin tran P:begin tran P:rollback tran", "ROLLBACK TRAN outermost name ends both transactions");
+        Expect(PairsAt(named, "begin tran f", 0, 2), "P:begin tran P:rollback tran", "inner transaction is ended by the outer-name ROLLBACK");
+        Check(SqlHighlights.Pairs(named, named.IndexOf("begin tran f") + 2).Max(x => x.Start) == named.IndexOf("rollback tran t"), "inner BEGIN TRAN pairs with the last ROLLBACK, not the failing one");
+        Expect(PairsAt("BEGIN TRAN T\nROLLBACK TRAN t", "ROLLBACK", 0, 1), "U:ROLLBACK TRAN", "transaction names are case-sensitive");
+        Expect(PairsAt("BEGIN TRAN T\nROLLBACK TRAN x", "ROLLBACK", 0, 1), "U:ROLLBACK TRAN", "unknown name is an error");
+        Expect(PairsAt("BEGIN TRAN T\nROLLBACK TRAN [T]", "ROLLBACK", 0, 1), "P:BEGIN TRAN P:ROLLBACK TRAN", "bracketed outer name");
+        Expect(PairsAt("BEGIN TRAN @t\nBEGIN TRAN\nROLLBACK TRAN @t", "ROLLBACK", 0, 1), "P:BEGIN TRAN P:BEGIN TRAN P:ROLLBACK TRAN", "variable names cannot be checked: all transactions");
+        Expect(PairsAt("BEGIN TRAN\nSAVE TRAN s\nROLLBACK TRAN S\nCOMMIT", "ROLLBACK", 0, 1), "U:ROLLBACK TRAN", "savepoint names are case-sensitive");
+        Expect(PairsAt("BEGIN TRAN\nCOMMIT TRAN anything", "COMMIT", 0, 1), "P:BEGIN TRAN P:COMMIT TRAN", "COMMIT ignores the name");
         Check(SqlHighlights.Pairs(new string('(', SqlHighlights.MaxLength + 1), 1).Count == 0, "very large text is skipped");
     }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Follow SQL Server's rules for `ROLLBACK TRAN name`. Only the outermost transaction's name (or a savepoint) is valid. With an inner or unknown name, SQL Server raises error 6401 and rolls nothing back, so that ROLLBACK is now marked in red and pairs with nothing. Previously it paired with every open transaction. Names are compared case-sensitively, as SQL Server does; COMMIT still ignores the name.
+
 ## 0.26.0 — 2026-12-04
 
 - Highlight the other occurrences of the name under the caret, with no selection needed, more strongly than SSMS's selection matches. Selecting exactly one name works too. Case, brackets, quotes, strings and comments are handled. Table aliases are scope-aware: the FROM definition gets its own color, only the references of that query are marked (correlated subqueries included), and a subquery that redeclares the alias is excluded. Local variables are limited to their batch. DECLARE, parameters, `CREATE TABLE #t`, `SELECT … INTO` and CTE names are marked as definitions.

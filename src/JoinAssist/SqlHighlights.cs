@@ -236,6 +236,7 @@ namespace JoinAssist
         {
             internal int First, Last, Start, End;
             internal Role Role;
+            internal string Name;
             internal readonly List<Element> Partners = new List<Element>();
         }
 
@@ -268,7 +269,7 @@ namespace JoinAssist
             readonly Stack<Element> parens = new Stack<Element>();
             readonly List<Frame> blocks = new List<Frame>();
             readonly List<Condition> conditions = new List<Condition>();
-            readonly Dictionary<string, List<Element>> savepoints = new Dictionary<string, List<Element>>(StringComparer.OrdinalIgnoreCase);
+            readonly Dictionary<string, List<Element>> savepoints = new Dictionary<string, List<Element>>(StringComparer.Ordinal);
             List<Element> open = new List<Element>();
             Frame pendingCatch;
 
@@ -341,6 +342,11 @@ namespace JoinAssist
                         List<Element> saved;
                         if (name != null && savepoints.TryGetValue(name, out saved))
                             foreach (var save in saved) Link(save, e);
+                        else if (name != null && !name.StartsWith("@", StringComparison.Ordinal) && (open.Count == 0 || !string.Equals(open[0].Name, name, StringComparison.Ordinal)))
+                        {
+                            // SQL Server accepts only the outermost transaction's name (case-sensitive) or a
+                            // savepoint: any other name fails with error 6401 and nothing is rolled back.
+                        }
                         else
                         {
                             // Without a savepoint, ROLLBACK ends every open transaction.
@@ -386,6 +392,7 @@ namespace JoinAssist
                 if (tran > 0)
                 {
                     var e = Add(i, tran, Role.TranBegin);
+                    if (NameAt(tran + 1)) e.Name = Key(s[tran + 1]);
                     open.Add(e);
                     foreach (var frame in blocks.Where(b => b.Role == Role.Try)) frame.Begun.Add(e);
                     return NameAt(tran + 1) ? tran + 1 : tran;

@@ -29,7 +29,8 @@ Transactions follow SQL Server's rules:
 
 - With nested transactions, each `COMMIT` closes the innermost open `BEGIN TRAN`.
 - `ROLLBACK` without a savepoint name closes all open transactions, so it pairs with all of them.
-- `ROLLBACK TRAN name` returns to a `SAVE TRAN name` and leaves the transaction open.
+- `ROLLBACK TRAN name` returns to a `SAVE TRAN name` and leaves the transaction open. With the outermost transaction's name, it closes all open transactions like a plain `ROLLBACK`.
+- With an inner or unknown transaction name, SQL Server fails with error 6401 and rolls back nothing. That `ROLLBACK` is marked in red and the transactions stay open. Transaction and savepoint names are case-sensitive.
 - Transactions can span `GO`. Parentheses and `BEGIN … END` blocks cannot.
 
 Control flow is considered when it can be read from the text. With `IF … ELSE`, both branches start from the same open transactions. In `BEGIN CATCH`, anything opened before or inside the `TRY` may still be open. So the `BEGIN TRAN` in this script pairs with both the `COMMIT` and the `ROLLBACK`:
