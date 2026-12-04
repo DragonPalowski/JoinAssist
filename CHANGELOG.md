@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.26.1 — 2026-12-04
 
 - Follow SQL Server's rules for `ROLLBACK TRAN name`. Only the outermost transaction's name (or a savepoint) is valid. With an inner or unknown name, SQL Server raises error 6401 and rolls nothing back, so that ROLLBACK is now marked in red and pairs with nothing. Previously it paired with every open transaction. Names are compared case-sensitively, as SQL Server does; COMMIT still ignores the name.
 
