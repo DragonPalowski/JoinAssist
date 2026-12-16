@@ -18,6 +18,7 @@ namespace JoinAssist
         readonly TextBox tableSelectTop;
         readonly TextBox deleteTables,deleteLinks;
         readonly CheckBox temporaryJoins;
+        readonly CheckBox columnJoins;
         readonly CheckBox highlightOccurrences,highlightPairs;
         readonly TabControl tabs;
         public PreferencesDialog():this(null){}
@@ -79,6 +80,8 @@ namespace JoinAssist
             body.Children.Add(new TextBlock{Text="I collegamenti tramite FK comuni inseriscono un solo JOIN tra le colonne che puntano alla stessa chiave. Sono proposte ricavate, non FK dirette, e possono dare risultati diversi dal percorso con due JOIN.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
             temporaryJoins=Check(body,"Proponi ON per tabelle temporanee (collegamenti ricavati, da verificare)",value.TemporaryJoins);
             body.Children.Add(new TextBlock{Text="Usa origine delle colonne e chiavi complete quando risolvibili, poi nomi uguali e tipi compatibili. Ogni ON è una proposta da controllare: non è una FK sulla temporanea e può moltiplicare le righe. Funziona anche con CREATE TABLE e tra due temporanee definite nello script.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
+            columnJoins=Check(body,"Proponi ON da colonne uguali se manca la foreign key (da verificare)",value.ColumnJoins);
+            body.Children.Add(new TextBlock{Text="Per le tabelle non collegate da una FK confronta i nomi delle colonne: prima le chiavi primarie complete, poi colonne chiave o indicizzate con tipi compatibili. È un'ipotesi basata sui nomi: controlla sempre la condizione, può essere sbagliata o moltiplicare le righe. Le FK reali restano prima.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
             insertDefaults=Check(body,"Includi colonne con valore predefinito nella struttura INSERT",value.InsertIncludeDefaults);
             search.Children.Add(new TextBlock{Text="Tolleranza nella ricerca di tabelle e colonne",Margin=new Thickness(0,0,0,6)});
             tolerance=new ComboBox{ItemsSource=new[]{"Precisa","Equilibrata","Tollerante"},SelectedIndex=(int)value.SearchTolerance,MinHeight=28};search.Children.Add(tolerance);
@@ -117,6 +120,7 @@ namespace JoinAssist
             value.ExecutionCompletion=execution.IsChecked==true;
             value.ExecutionSafety=executionSafety.IsChecked==true;
             value.TemporaryJoins=temporaryJoins.IsChecked==true;
+            value.ColumnJoins=columnJoins.IsChecked==true;
             value.HighlightOccurrences=highlightOccurrences.IsChecked==true;value.HighlightPairs=highlightPairs.IsChecked==true;
             int tableLimit,linkLimit;
             if(!int.TryParse(deleteTables.Text,out tableLimit) || !int.TryParse(deleteLinks.Text,out linkLimit))throw new ArgumentException("Inserisci numeri interi per i limiti DELETE.");

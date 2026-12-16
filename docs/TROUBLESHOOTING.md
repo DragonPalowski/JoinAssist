@@ -54,7 +54,7 @@ INSERT and UPDATE complete column names in ordinary column lists/SET assignments
 
 ## No foreign-key candidates
 
-JoinAssist requires real, visible foreign-key metadata. Matching column names alone are insufficient. Check the selected database in the query toolbar and your metadata permissions. Test two simple base tables first. Expressions, cross-database sources or ambiguous CTE/view lineage may intentionally produce no candidates.
+**FK** proposals require real, visible foreign-key metadata. For tables that no foreign key links, JoinAssist can infer conditions from identical column names: **Colonne uguali · … · da verificare**. It needs compatible types and a key or indexed column, and ignores generic names such as `Id` on their own. Differently named columns (`town_code` / `birth_town`) are not matched. These are guesses that may be wrong or multiply rows; disable them in **Impostazioni → Completamento**. Check the selected database in the query toolbar and your metadata permissions. Test two simple base tables first. Expressions, cross-database sources or ambiguous CTE/view lineage may intentionally produce no candidates.
 
 Do not grant broader permissions solely to troubleshoot without involving your database administrator.
 

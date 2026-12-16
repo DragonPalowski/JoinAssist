@@ -30,6 +30,7 @@ static class TemporaryTableRegressionTests
         try{var legacy=saved.Copy();legacy.TemporaryJoins=false;PreferenceStore.Apply(legacy);Legacy();}
         finally{PreferenceStore.Apply(saved);}
         TemporaryJoinTests.Run();
+        ColumnJoinTests.Run();
     }
     static void Legacy()
     {

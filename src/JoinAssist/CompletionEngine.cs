@@ -107,6 +107,10 @@ namespace JoinAssist
                 var result=BuildJoinItems(catalog, trigger, keys);
                 var temporary=TemporaryJoins.Build(trigger,catalog,targets,keys,cancel);result.AddRange(temporary);
                 if(temporary.Count>0 && context.DiagnosticCode=="JA-FK-01"){context.DiagnosticCode=null;context.Diagnostic="Temporanee: collegamenti ricavati da verificare, non vincoli FK.";}
+                var known=new HashSet<string>(result.Where(p=>!p.IsName).Select(p=>p.Sql(context.JoinKind)),StringComparer.Ordinal);
+                var inferred=(await ColumnJoins.LoadAsync(connection,trigger,catalog,keys,cancel,scope).ConfigureAwait(false)).Where(p=>known.Add(p.Sql(context.JoinKind))).ToList();
+                result.AddRange(inferred);
+                if(inferred.Count>0 && context.DiagnosticCode=="JA-FK-01"){context.DiagnosticCode=null;context.Diagnostic="Nessuna foreign key visibile: collegamenti ricavati da colonne uguali, da verificare.";}
                 return result;
             }
             if (trigger.Mode == CompletionMode.Column)

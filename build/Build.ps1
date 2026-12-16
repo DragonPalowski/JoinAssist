@@ -2,7 +2,8 @@ param(
     [string]$SsmsRoot = 'C:\Program Files\Microsoft SQL Server Management Studio 22\Release',
     [string]$BuildDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts\build'),
     [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts'),
-    [string]$VssdkToolsPath = ''
+    [string]$VssdkToolsPath = '',
+    [string]$MSBuildBin = (Join-Path $SsmsRoot 'MSBuild\Current\Bin')
 )
 $ErrorActionPreference = 'Stop'
 $taskRepoRoot = Split-Path $PSScriptRoot -Parent
@@ -13,11 +14,11 @@ $taskPackagingRoot = Join-Path $taskRepoRoot 'packaging'
 $taskVersion = [string]$taskManifestXml.PackageManifest.Metadata.Identity.Version
 if ($taskVersion -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') { throw 'The VSIX version must be a numeric three- or four-part version.' }
 $taskIde = Join-Path $SsmsRoot 'Common7\IDE'
-$taskCompiler = Join-Path $SsmsRoot 'MSBuild\Current\Bin\Roslyn\csc.exe'
+$taskCompiler = Join-Path $MSBuildBin 'Roslyn\csc.exe'
 $taskFramework = 'C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8'
 $taskEditor = Join-Path $taskIde 'CommonExtensions\Microsoft\Editor'
 $taskScriptDom = Join-Path $taskIde 'Extensions\Application\Microsoft.SqlServer.TransactSql.ScriptDom.dll'
-if (!(Test-Path -LiteralPath $taskCompiler)) { throw 'Compilatore non trovato. Specifica -SsmsRoot con la cartella Release di SSMS 22.' }
+if (!(Test-Path -LiteralPath $taskCompiler)) { throw 'Compilatore non trovato. Specifica -SsmsRoot con la cartella Release di SSMS 22 o -MSBuildBin con la cartella MSBuild\Current\Bin di Visual Studio.' }
 if (!(Test-Path -LiteralPath $taskFramework)) { throw 'Per compilare serve il targeting pack di .NET Framework 4.8.' }
 if (!$VssdkToolsPath) { $VssdkToolsPath = Join-Path $env:USERPROFILE '.nuget\packages\microsoft.vssdk.buildtools\18.9.820\tools\VSSDK' }
 if (!(Test-Path -LiteralPath (Join-Path $VssdkToolsPath 'bin\VsixUtil.exe'))) { throw 'Servono Microsoft.VSSDK.BuildTools 18.9.820. Passa -VssdkToolsPath con la sua cartella tools\VSSDK.' }
@@ -46,6 +47,7 @@ $taskVersionSource = Join-Path $taskBuild 'Version.cs'
 $taskSources += $taskVersionSource
 $taskSources += Join-Path $taskSourceRoot 'CompletionHistory.cs'
 $taskSources += Join-Path $taskSourceRoot 'TemporaryJoins.cs'
+$taskSources += Join-Path $taskSourceRoot 'ColumnJoins.cs'
 $taskSources += Join-Path $taskSourceRoot 'TypingTemplates.cs'
 $taskSources += Join-Path $taskSourceRoot 'TableSelect.cs'
 $taskSources += Join-Path $taskSourceRoot 'ExecutionCompletion.cs'
@@ -66,12 +68,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Compilazione test del processo di attesa non r
 $taskMenuResources = [System.Resources.ResourceWriter]::new((Join-Path $taskBuild 'JoinAssist.Resources.resources'))
 $taskMenuResources.Generate()
 $taskMenuResources.Dispose()
-& (Join-Path $SsmsRoot 'MSBuild\Current\Bin\MSBuild.exe') (Join-Path $taskPackagingRoot 'MenuResources.proj') /nologo /v:minimal ("/p:VssdkToolsPath="+$VssdkToolsPath) ("/p:PackageBuildPath="+$taskBuild)
+& (Join-Path $MSBuildBin 'MSBuild.exe') (Join-Path $taskPackagingRoot 'MenuResources.proj') /nologo /v:minimal ("/p:VssdkToolsPath="+$VssdkToolsPath) ("/p:PackageBuildPath="+$taskBuild)
 if ($LASTEXITCODE -ne 0) { throw 'Creazione risorse menu non riuscita.' }
 $taskDll = Join-Path $taskBuild 'JoinAssist.dll'
 & $taskCompiler /nologo /noconfig /nostdlib+ /target:library /langversion:latest /deterministic+ /optimize+ /warnaserror+ "/out:$taskDll" ("/resource:"+$taskWorker+",JoinAssist.UpdateInstaller.exe") ("/resource:" + (Join-Path $taskBuild 'JoinAssist.Resources.resources') + ",JoinAssist.Resources.resources") $taskReferences $taskSources
 if ($LASTEXITCODE -ne 0) { throw 'Compilazione estensione non riuscita.' }
-& (Join-Path $SsmsRoot 'MSBuild\Current\Bin\MSBuild.exe') (Join-Path $taskPackagingRoot 'MenuResources.proj') /t:Registration /nologo /v:minimal ("/p:VssdkToolsPath="+$VssdkToolsPath) ("/p:PackageBuildPath="+$taskBuild) ("/p:SsmsIde="+$taskIde)
+& (Join-Path $MSBuildBin 'MSBuild.exe') (Join-Path $taskPackagingRoot 'MenuResources.proj') /t:Registration /nologo /v:minimal ("/p:VssdkToolsPath="+$VssdkToolsPath) ("/p:PackageBuildPath="+$taskBuild) ("/p:SsmsIde="+$taskIde)
 if ($LASTEXITCODE -ne 0) { throw 'Registrazione pacchetto non generata.' }
 $taskExpectedVersion = [version]$taskVersion
 $taskExpectedVersion = [version]::new($taskExpectedVersion.Major, $taskExpectedVersion.Minor, $taskExpectedVersion.Build, [Math]::Max(0, $taskExpectedVersion.Revision))
@@ -83,6 +85,7 @@ $taskExtraTests += (Join-Path $taskTestsRoot 'WorkflowTests.cs')
 $taskExtraTests += (Join-Path $taskTestsRoot 'TemporaryTableRegressionTests.cs')
 $taskExtraTests += (Join-Path $taskSourceRoot 'TableSelect.cs'),(Join-Path $taskTestsRoot 'TableSelectTests.cs')
 $taskExtraTests += (Join-Path $taskSourceRoot 'TemporaryJoins.cs'),(Join-Path $taskTestsRoot 'TemporaryJoinTests.cs')
+$taskExtraTests += (Join-Path $taskSourceRoot 'ColumnJoins.cs'),(Join-Path $taskTestsRoot 'ColumnJoinTests.cs')
 $taskExtraTests += (Join-Path $taskSourceRoot 'ExecutionCompletion.cs'),(Join-Path $taskTestsRoot 'ExecutionCompletionTests.cs')
 $taskExtraTests += (Join-Path $taskSourceRoot 'ExecutionSafety.cs'),(Join-Path $taskTestsRoot 'ExecutionSafetyTests.cs')
 $taskExtraTests += (Join-Path $taskTestsRoot 'JoinLayoutTests.cs'),(Join-Path $taskTestsRoot 'RemovalTests.cs'),(Join-Path $taskSourceRoot 'ExtensionRemoval.cs')
@@ -105,7 +108,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Compilazione test autenticazione non riuscita.
 if ($LASTEXITCODE -ne 0) { throw 'Test autenticazione non superati: pacchetto non generato.' }
 $taskStagedPackage = Join-Path $taskBuild ("JoinAssist-" + $taskVersion + ".vsix")
 $taskManifest = Join-Path $taskPackagingRoot 'source.extension.vsixmanifest'
-& (Join-Path $SsmsRoot 'MSBuild\Current\Bin\MSBuild.exe') (Join-Path $taskPackagingRoot 'Package.proj') /nologo /v:minimal "/p:VssdkToolsPath=$VssdkToolsPath" "/p:JoinAssistAssembly=$taskDll" "/p:JoinAssistManifest=$taskManifest" "/p:PackageBuildPath=$taskBuild" "/p:JoinAssistPackage=$taskStagedPackage" "/p:JoinAssistLicense=$taskRepoRoot\LICENSE" "/p:JoinAssistRegistration=$taskBuild\JoinAssist.pkgdef"
+& (Join-Path $MSBuildBin 'MSBuild.exe') (Join-Path $taskPackagingRoot 'Package.proj') /nologo /v:minimal "/p:VssdkToolsPath=$VssdkToolsPath" "/p:JoinAssistAssembly=$taskDll" "/p:JoinAssistManifest=$taskManifest" "/p:PackageBuildPath=$taskBuild" "/p:JoinAssistPackage=$taskStagedPackage" "/p:JoinAssistLicense=$taskRepoRoot\LICENSE" "/p:JoinAssistRegistration=$taskBuild\JoinAssist.pkgdef"
 if ($LASTEXITCODE -ne 0) { throw 'Creazione VSIX con gli strumenti Microsoft non riuscita.' }
 $taskValidator = Join-Path $taskBuild 'ValidatePackage.exe'
 & $taskCompiler /nologo /target:exe /deterministic+ /optimize+ /warnaserror+ "/out:$taskValidator" (Join-Path $PSScriptRoot 'ValidatePackage.cs')

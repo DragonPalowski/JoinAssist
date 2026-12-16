@@ -125,6 +125,8 @@ namespace JoinAssist
         public string AlternateSearchName, SearchIdentity;
         public string SharedKeyParent;
         public string TemporaryJoinBasis;
+        // Equality inferred from shared column names between ordinary tables (see ColumnJoins).
+        public string ColumnJoinBasis;
         public bool IsPersonalRule,RuleAuto,RuleOffline;
         public bool ScriptOnly;
         public bool IsTableSelect;
@@ -150,6 +152,7 @@ namespace JoinAssist
             get
             {
                 if(!IsName && TemporaryJoinBasis!=null)return "Temporanea · "+TemporaryJoinBasis+" · da verificare · ON "+Predicate+MatchNote;
+                if(!IsName && ColumnJoinBasis!=null)return "Colonne uguali · "+ColumnJoinBasis+" · da verificare · ON "+Predicate+MatchNote;
                 if(!IsName)return SharedKeyParent!=null?"1 JOIN · FK comuni verso "+SharedKeyParent+" · ON "+Predicate+Warning+MatchNote:
                     (Steps==null?"FK":"2 JOIN · tramite "+Steps[0].Target)+" · "+ForeignKeyName+Warning+MatchNote;
                 int divider=(DisplayText??"").IndexOf("  |  ",StringComparison.Ordinal);

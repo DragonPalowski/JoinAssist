@@ -26,6 +26,8 @@
     <Compile Include="..\WorkflowTests.cs" />
     <Compile Include="..\TemporaryTableRegressionTests.cs" />
     <Compile Include="..\TemporaryJoinTests.cs" />
+    <Compile Include="..\ColumnJoinTests.cs" />
+    <Compile Include="..\..\src\JoinAssist\ColumnJoins.cs" />
     <Compile Include="..\..\src\JoinAssist\TemporaryJoins.cs" />
     <Compile Include="..\TableSelectTests.cs" />
     <Compile Include="..\ExecutionCompletionTests.cs" />

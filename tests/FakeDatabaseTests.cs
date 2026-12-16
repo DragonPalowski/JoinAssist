@@ -13,6 +13,9 @@ internal sealed class FakeDatabase : DbConnection
     public bool RichColumns;
     public bool SharedKeys;
     public int DeletePermission=1;
+    // Rows for the shared-column reader: object id, column, type, PK member, leading index column.
+    public readonly List<object[]> SharedColumns = new List<object[]>();
+    public bool SharedColumnsFail;
     public override string ConnectionString { get; set; }
     public override string Database { get { return "TestDb"; } }
     public override string DataSource { get { return "TestServer"; } }
@@ -27,7 +30,13 @@ internal sealed class FakeDatabase : DbConnection
     {
         if (!cmd.CommandText.TrimStart().StartsWith("SELECT",StringComparison.OrdinalIgnoreCase)) throw new Exception("Il reader deve eseguire solo SELECT.");
         var table = new DataTable();
-        if(cmd.CommandText.Contains("ja_exec_catalog"))
+        if(cmd.CommandText.Contains("ja_shared_columns"))
+        {
+            if(SharedColumnsFail)throw new FakeDatabaseException();
+            foreach(var type in new[]{typeof(int),typeof(string),typeof(string),typeof(bool),typeof(bool)})table.Columns.Add("c"+table.Columns.Count,type);
+            foreach(var row in SharedColumns)table.Rows.Add(row);
+        }
+        else if(cmd.CommandText.Contains("ja_exec_catalog"))
         {
             foreach(var type in new[]{typeof(int),typeof(string),typeof(string),typeof(string),typeof(string),typeof(string),typeof(int),typeof(int),typeof(int),typeof(bool),typeof(bool),typeof(bool),typeof(bool)})table.Columns.Add("c"+table.Columns.Count,type);
             table.Rows.Add(101,"dbo","GetOrders","@CustomerId","sys","int",4,10,0,false,false,false,false);
@@ -99,6 +108,7 @@ internal sealed class FakeDatabase : DbConnection
         return table;
     }
 }
+internal sealed class FakeDatabaseException : DbException {}
 internal sealed class FakeCommand : DbCommand
 {
     readonly FakeDatabase owner;

@@ -29,7 +29,7 @@ nuget install Microsoft.VSSDK.BuildTools -Version 18.9.820 -OutputDirectory .pac
 ./build/Prepare-Release.ps1 -VssdkToolsPath './.packages/Microsoft.VSSDK.BuildTools.18.9.820/tools/VSSDK'
 ```
 
-The default tools location is `%USERPROFILE%/.nuget/packages/microsoft.vssdk.buildtools/18.9.820/tools/VSSDK`. For a custom SSMS installation, also supply `-SsmsRoot 'D:/SSMS/Release'`.
+The default tools location is `%USERPROFILE%/.nuget/packages/microsoft.vssdk.buildtools/18.9.820/tools/VSSDK`. For a custom SSMS installation, also supply `-SsmsRoot 'D:/SSMS/Release'`. If SSMS does not include `MSBuild/Current/Bin/Roslyn/csc.exe`, pass Visual Studio's `MSBuild/Current/Bin` folder with `-MSBuildBin`; `Prepare-Release.ps1` accepts it too.
 
 The script compiles with warnings treated as errors, runs core, editor/controller and authentication contract checks, builds the package using Microsoft's VSIX tools, and verifies that Microsoft's extension engine accepts it. A regression check deliberately strips required packaging metadata and expects rejection.
 

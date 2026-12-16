@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.0 — 2026-12-16
+
+- Propose JOIN conditions from shared column names when no foreign key links two ordinary tables, for schemas that do not declare their relationships. Complete primary keys come first, then key or indexed columns with compatible types; after ON, the remaining shared columns are listed below the column names. Generic names such as `Id` are not enough on their own. Proposals are labelled **Colonne uguali · … · da verificare**, show their ON and rank below real FK, shared-key and 2 JOIN proposals. On by default; turn it off in **Impostazioni → Completamento → Proponi ON da colonne uguali se manca la foreign key**.
+- Add synthetic regressions for keys, generic names, types, FK precedence, ON, limits, a failed metadata read and the opt-out.
+- Add `-MSBuildBin` to the build scripts for SSMS installations that do not include the C# compiler.
+
 ## 0.26.1 — 2026-12-04
 
 - Follow SQL Server's rules for `ROLLBACK TRAN name`. Only the outermost transaction's name (or a savepoint) is valid. With an inner or unknown name, SQL Server raises error 6401 and rolls nothing back, so that ROLLBACK is now marked in red and pairs with nothing. Previously it paired with every open transaction. Names are compared case-sensitively, as SQL Server does; COMMIT still ignores the name.
